@@ -7,32 +7,16 @@ of hardcoding paths, so any notebook can run on its own, in any order, and the
 logic that builds each file lives in one place.
 
 Usage from a notebook:
-    import sys
-    sys.path.append("../src")
-    from data_pipeline import ensure_pings_hex
+    from altscore.data_pipeline import ensure_pings_hex
     processed_hex_path = ensure_pings_hex()
 """
-
-from pathlib import Path
 
 import duckdb
 import pandas as pd
 
-import osm_features
-
-ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "data" / "raw"
-PROCESSED = ROOT / "data" / "processed"
-
-MOBILITY_PATH = RAW / "mobility_data.parquet"
-TRAIN_PATH = RAW / "train.csv"
-TEST_PATH = RAW / "test.csv"
-PINGS_HEX_PATH = PROCESSED / "pings_hex.parquet"
-BEHAVIOR_PATH = PROCESSED / "behavior_features.parquet"
-OSM_FEATURES_PATH = osm_features.OUT_PATH
-OSM_POIS_PATH = osm_features.POIS_PATH
-
-RESOLUTION = 8
+from altscore import osm_features
+from altscore.config import (BEHAVIOR_PATH, MOBILITY_PATH, OSM_FEATURES_PATH, OSM_POIS_PATH,
+                    PINGS_HEX_PATH, RESOLUTION, TEST_PATH, TRAIN_PATH, VOLUME_PATH)
 
 
 def _write_atomically(path, build):
@@ -59,6 +43,22 @@ def ensure_pings_hex():
                   FROM '{MOBILITY_PATH.as_posix()}')
             TO '{out}' (FORMAT parquet)"""))
     return PINGS_HEX_PATH.as_posix()
+
+
+def ensure_volume_features():
+    """Activity per hex: total pings, distinct devices and pings per device."""
+    if not VOLUME_PATH.exists():
+        pings = ensure_pings_hex()
+        con = duckdb.connect()
+        _write_atomically(VOLUME_PATH, lambda out: con.sql(f"""
+            COPY (SELECT hex_id,
+                         COUNT(*) AS pings,
+                         COUNT(DISTINCT device_id) AS devices,
+                         pings / devices AS pings_per_device
+                  FROM '{pings}'
+                  GROUP BY hex_id)
+            TO '{out}' (FORMAT parquet)"""))
+    return VOLUME_PATH.as_posix()
 
 
 def ensure_osm_features():

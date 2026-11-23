@@ -21,7 +21,7 @@ Pipeline:
    is often empty.
 
 Usage (from the repo root):
-    uv run python src/osm_features.py
+    uv run python -m altscore.osm_features
 Output:
     data/processed/osm_features.parquet  (one row per hex_id in train + test)
 
@@ -29,22 +29,15 @@ Note: OSM is today's map, while the pings are from 2019-2023. The kind of
 places in a neighborhood changes slowly, so it is a reasonable proxy.
 """
 
-from pathlib import Path
 import urllib.request
 
 import duckdb
 import h3
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
-PBF_URL = "https://download.geofabrik.de/south-america/ecuador-latest.osm.pbf"
-PBF_PATH = ROOT / "data" / "raw" / "osm" / "ecuador-latest.osm.pbf"
-POIS_PATH = ROOT / "data" / "processed" / "osm_pois.parquet"
-OUT_PATH = ROOT / "data" / "processed" / "osm_features.parquet"
-TRAIN_PATH = ROOT / "data" / "raw" / "train.csv"
-TEST_PATH = ROOT / "data" / "raw" / "test.csv"
-
-RESOLUTION = 8
+from altscore.config import (OSM_FEATURES_PATH as OUT_PATH, OSM_PBF_PATH as PBF_PATH,
+                    OSM_PBF_URL as PBF_URL, OSM_POIS_PATH as POIS_PATH,
+                    RESOLUTION, TEST_PATH, TRAIN_PATH)
 
 # Category rules, checked in order: the first match wins.
 # Each rule is (category, tag key, list of values or None = any value).
