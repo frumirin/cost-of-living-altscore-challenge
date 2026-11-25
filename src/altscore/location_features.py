@@ -4,11 +4,15 @@ Location features per hex, used from notebook 05 onward.
 - build_ring_features: OSM place counts in a wider neighborhood (rings of hexes
   around each target hex), rebuilt from osm_pois.parquet.
 - build_location_features: hex center, nearest city and distance to it.
+- fit_city_centers / build_kmeans_city: city centers found with KMeans on a sample of
+  pings (notebook 06), instead of the hand-written CITIES.
+- build_relative_features: how each hex ranks against the other hexes of its city.
 """
 
 import h3
 import numpy as np
 import pandas as pd
+from sklearn.cluster import KMeans
 
 from altscore.config import RESOLUTION
 from altscore.osm_features import BASIC, BUILDINGS, CATEGORIES, HIGH_END
@@ -87,3 +91,35 @@ def build_location_features(hex_ids):
     location["city_dist_km"] = distances.min(axis=1)
     location["city"] = distances.argmin(axis=1)
     return location
+
+
+def fit_city_centers(sample, k, seed=42):
+    """KMeans on the ping coordinates; returns the k centers as an array of (lat, lon)."""
+    km = KMeans(n_clusters=k, random_state=seed, n_init=10).fit(sample[["lat", "lon"]])
+    return km.cluster_centers_
+
+
+def build_kmeans_city(hex_ids, centers):
+    """Index of the nearest KMeans center for each hex, in a column named `kcity_<k>`."""
+    centers = np.asarray(centers)
+    centers_lat, centers_lon = centers[:, 0], centers[:, 1]
+    points = [h3.cell_to_latlng(hx) for hx in hex_ids]
+    lat = np.array([p[0] for p in points])
+    lon = np.array([p[1] for p in points])
+    distances = np.column_stack([distance_km(lat, lon, la, lo)
+                                 for la, lo in zip(centers_lat, centers_lon)])
+    return pd.DataFrame({"hex_id": hex_ids,
+                         f"kcity_{len(centers)}": distances.argmin(axis=1)})
+
+
+def build_relative_features(df, cols, city_col="city"):
+    """Each column relative to the hexes of the same city.
+
+    `rel_pct_<col>` is the percentile of the hex inside its city (0 to 1, and 1.0 for a
+    city with a single hex). `rel_diff_<col>` is the value minus the city mean. `df` should
+    hold every hex (train and test), since no target is used.
+    """
+    by_city = df.groupby(city_col)[cols]
+    pct = by_city.rank(pct=True).add_prefix("rel_pct_")
+    diff = (df[cols] - by_city.transform("mean")).add_prefix("rel_diff_")
+    return pd.concat([df[["hex_id"]], pct, diff], axis=1)

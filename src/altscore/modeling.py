@@ -28,20 +28,33 @@ def make_repeated_folds():
     return RepeatedKFold(n_splits=5, n_repeats=5, random_state=SEED)
 
 
-def gbm(cols=()):
+def gbm(cols=(), **params):
     """Gradient boosting with the project's fixed parameters.
 
-    If "city" is among the columns it is treated as categorical.
+    The columns "city" and "kcity_<k>" are treated as categorical. Keyword arguments
+    replace the fixed parameters (notebook 08 uses them to tune the model).
     """
-    categorical = ["city"] if "city" in cols else None
-    return HistGradientBoostingRegressor(max_iter=300, learning_rate=0.05,
-                                         min_samples_leaf=20, random_state=SEED,
-                                         categorical_features=categorical)
+    categorical = [c for c in cols if c == "city" or c.startswith("kcity_")] or None
+    settings = dict(max_iter=300, learning_rate=0.05, min_samples_leaf=20,
+                    random_state=SEED, categorical_features=categorical)
+    settings.update(params)
+    return HistGradientBoostingRegressor(**settings)
 
 
 def cv_rmse(model, X, y, cv, n_jobs=None):
     """RMSE of `model` in each fold of `cv` (lower is better)."""
     return -cross_val_score(model, X, y, cv=cv, scoring=SCORING, n_jobs=n_jobs)
+
+
+def paired_difference(scores, reference):
+    """Compare two models fold by fold, using the same folds for both.
+
+    Returns the mean RMSE difference (negative = better than `reference`), its standard
+    error and the share of folds where the model beat the reference. This is a sharper
+    comparison than the means alone, because both models see the same hard and easy folds.
+    """
+    diff = np.asarray(scores) - np.asarray(reference)
+    return diff.mean(), diff.std() / np.sqrt(len(diff)), (diff < 0).mean()
 
 
 def feature_importance(make_model, X, y, cols, folds, top=15):

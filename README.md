@@ -66,6 +66,9 @@ runs.
 | `03_osm_model` | Adds OSM place counts and hex center, gradient boosting | 0.1661 |
 | `04_behavior_features` | Adds device-behavior features | 0.1661 to 0.1675, no gain |
 | `05_location_features` | Adds nearest city (categorical) and distance to it | 0.1539 (city), 0.1547 (distance + city) |
+| `06_kmeans_cities` | City centers from KMeans on pings, features relative to the city | 0.1576 (KMeans), 0.1521 (relative, did not hold on Kaggle) |
+| `07_ping_features` | Time of day, dwell time and 2020 lockdown drop from the pings | 0.1540 to 0.1572, no gain |
+| `08_simpler_models` | Removes features: hex center and city only, no OSM | 0.1477 (best) |
 
 What I have learned so far:
 
@@ -76,25 +79,35 @@ What I have learned so far:
   between cities. Cost of living looks relative to the area, not absolute: Quito
   and Guayaquil average lower than several smaller cities.
 - Behavior features did not help. Only 742 of the 1,021 hexes have any pings.
-- Open problems: some cities have 1 or 2 training hexes, and two cities appear
-  only in test.
-
-Next: notebook 06.
+- Pings never helped, in three attempts (volume, behavior, and time of day,
+  dwell time and lockdown drop in 07).
+- The 50 OSM columns were mostly noise. A model with only the hex center
+  (`lat`, `lon`) and the nearest city beats the one with all OSM features
+  (repeated RMSE 0.1520 against 0.1577). It scored 0.14841 on the Kaggle
+  private leaderboard, below the 0.15024 of the first place (submitted after
+  the deadline, so not an official position).
+- Differences of 0.002 to 0.004 in CV do not hold up: the std between folds is
+  about 0.013. KMeans city centers and features relative to the city looked
+  fine or better in CV but did not beat 05 on Kaggle.
+- Open problems: most of the error is in Guayaquil, Quito, Cuenca and Salinas,
+  whose zone reaches 77 km from its center, and two cities appear only in test.
 
 Each notebook writes its own file to `outputs/` (`submission.csv`,
-`submission_osm.csv`, `submission_behavior.csv`, `submission_location.csv`), so
-submissions can be compared.
+`submission_osm.csv`, `submission_behavior.csv`, `submission_location.csv`,
+`submission_kmeans.csv`, `submission_pings.csv`, `submission_simple.csv`), so
+submissions can be compared. The best one is `submission_simple.csv` (08).
 
 ## Project layout
 
 ```
-notebooks/   01 to 05, one question per notebook
+notebooks/   01 to 08, one question per notebook
 src/altscore/
   config.py             paths and constants shared by everything
   data_pipeline.py      ensure_* functions that build the processed files
   osm_features.py       OSM download and place counts per hex
-  location_features.py  wider OSM neighborhood, nearest city and distance
-  modeling.py           folds, model parameters, CV, importance, submissions
+  location_features.py  wider OSM neighborhood, nearest city, KMeans centers, relative features
+  ping_features.py      time-of-day features per hex
+  modeling.py           folds, model parameters, CV, paired comparison, importance, submissions
 data/        raw and processed data (not tracked)
 outputs/     submission files
 ```

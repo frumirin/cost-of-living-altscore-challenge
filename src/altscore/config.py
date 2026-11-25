@@ -28,6 +28,17 @@ VOLUME_PATH = PROCESSED / "volume_features.parquet"
 BEHAVIOR_PATH = PROCESSED / "behavior_features.parquet"
 OSM_POIS_PATH = PROCESSED / "osm_pois.parquet"
 OSM_FEATURES_PATH = PROCESSED / "osm_features.parquet"
+PING_SAMPLE_PATH = PROCESSED / "ping_sample.parquet"
+TIME_PATH = PROCESSED / "time_features.parquet"
+DWELL_PATH = PROCESSED / "dwell_features.parquet"
+COVID_PATH = PROCESSED / "covid_features.parquet"
 
 # H3 resolution used for every hex in the project (train.csv / test.csv use it too)
 RESOLUTION = 8
+
+# Random sample of pings used to find the city centers (notebook 06)
+PING_SAMPLE_SIZE = 500_000
+SAMPLE_SEED = 42
+
+# Ecuador is UTC-5: local time = timestamp - UTC_OFFSET_SECONDS (notebook 07)
+UTC_OFFSET_SECONDS = 5 * 3600
